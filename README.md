@@ -1,18 +1,22 @@
 # docker-p4d
-# Linux - P4 Daemon (p4d)
 
-This daemon is fetching data from the S 3200 and store it in a MySQL database.
+Docker image for **linux-p4d** – the daemon that reads data from the Fröling S3200 heating controller
+via a USB-serial adapter and stores it in a MySQL/MariaDB database (web interface on port 1111, MQTT).
 
-Written by: *Jörg Wendel (linux at jwendel dot de)*
+- p4d written by *Jörg Wendel (linux at jwendel dot de)* – upstream: https://github.com/horchi/linux-p4d
+- Docker image: https://hub.docker.com/r/n3m3515/docker-p4d
+- Platforms: `linux/amd64`, `linux/arm64`, `linux/arm/v7` (Raspberry Pi 64-bit and 32-bit)
 
-Original Repo: https://github.com/horchi/linux-p4d
+The image is built from the upstream sources by GitHub Actions. The p4d version is set by
+`ARG P4D_VERSION` in the [Dockerfile](Dockerfile) and is also used as image tag
+(e.g. `n3m3515/docker-p4d:0.11.10`).
 
 ## License
 This code is distributed under the terms and conditions of the GNU GENERAL PUBLIC LICENSE. See the file LICENSE for details.
 
 ## Disclaimer
 USE AT YOUR OWN RISK. No warranty.
-This software is a private contribution and not related Fröling. It may not work with future updates of the S3200 firmware and can also cause unintended behavior. Use at your own risk!
+This software is a private contribution and not related to Fröling. It may not work with future updates of the S3200 firmware and can also cause unintended behavior. Use at your own risk!
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 Die Software wurde für den Eigengebrauch erstellt. Sie wird kostenlos unter der GPLv2 veröffentlicht.
@@ -26,243 +30,131 @@ Hinblick auf die Einstellungen der Heizungsparameter und den damit verbundenen R
 hinsichtlich Fehlfunktion, Störung, Brand, etc. Falsche Einstellung können unter anderem
 durch Bedienfehler und Fehler in dieser Software ausgelöst werden!
 Die Vorgaben, Vorschriften und AGB des Herstellers der Heizung bleiben maßgebend!
-Ich kann  nicht ausschließen das es zu Fehlfunktionen oder unerwartetem Verhalten,
+Ich kann nicht ausschließen das es zu Fehlfunktionen oder unerwartetem Verhalten,
 auch hinsichtlich der zur Heizung übertragenen Daten und damit verbundenen, mehr oder
 weniger kritischen Fehlfunktionen derselben kommen kann!
 
 ## Donation
-If this project help you, you can give me a cup of coffee :)
+If p4d helps you, you can buy its author a cup of coffee :)
 
 [![paypal](https://www.paypalobjects.com/de_DE/DE/i/btn/btn_donate_SM.gif)](https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=KUF9ZAQ5UTHUN)
 
-## Prerequisits:
-- USB-Serial Converter based on FTDI chip
-- USB-Serial converter must be connected to COM1 on Fröling mainboard
-- A Linux based operating system is required
-
-For a ready Build Image visit:
-https://hub.docker.com/r/n3m3515/docker-p4d
+## Prerequisites
+- USB-serial converter based on an FTDI chip, connected to COM1 on the Fröling mainboard
+- A Linux host with Docker and the Docker Compose plugin
 
 ## Usage
 
-### Install Docker on a fresh Raspberry Pi
+### Install Docker (e.g. on a Raspberry Pi)
 
-```
+```sh
 curl -fsSL https://get.docker.com -o get-docker.sh
 sudo sh get-docker.sh
-sudo usermod -aG docker pi
-sudo curl -L "https://github.com/docker/compose/releases/download/v2.2.2/docker-compose-linux-armv7" -o /usr/bin/docker-compose
-sudo chmod +x /usr/bin/docker-compose
+sudo usermod -aG docker $USER
 ```
 
-#### Install p4d directly into Docker:
- 
-```
-cd ~
-curl -fsSL https://raw.githubusercontent.com/N3m3515/docker-p4d/main/docker-compose.yml -o /home/pi/docker-compose.yml 
-docker-compose up -d
-```
+Docker Compose is included as plugin (`docker compose …`).
 
+### Full stack with MariaDB
 
-### Docker Standalone
-
-Example full stack deployment via docker-compose.
-
-Save and edit the the below configuration as docker-compose.yml and run `docker-compose up -d` from the same directory.
-
-```yaml
-# WARNING: Replace the example passwords with secure secrets.
-
-services:
-  p4d:
-    image: n3m3515/docker-p4d:latest
-    container_name: docker-p4d
-    privileged: true
-    environment:
-      - DB_HOST=p4d_db
-      - DB_PORT=3306
-      - DB_USER=p4_user
-      - DB_PASS=p4_pass
-      - DB_NAME=p4_db
-      - AG_HISTORY=0
-      - AG_INTERVAL=15
-      - SMTP_MAIL_FROM=user@web.de
-      - SMTP_SERVER=smtp.web.de
-      - SMTP_Port=587
-      - SMTP_TLS=on
-      - SMTP_AUTH=on
-      - SMTP_USERNAME=user
-      - SMTP_PASSWORD=password
-      - TZ=Europe/Berlin
-    ports:
-      - 1111:1111
-      - 1883:1883
-    devices:
-      - /dev/ttyUSB0:/dev/ttyUSB0
-    volumes:
-      - /linux_p4d/scripts:/etc/p4d/scripts.d/user/
-      - /linux_p4d/userimages:/var/lib/p4d/img/user/
-    restart: unless-stopped
-    depends_on:
-      - p4d_db
-  p4d_db:
-    image: lscr.io/linuxserver/mariadb
-    container_name: p4d_db
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - MYSQL_ROOT_PASSWORD=p4_pass
-      - TZ=Europe/Berlin
-      - MYSQL_DATABASE=p4_db
-      - MYSQL_USER=p4_user
-      - MYSQL_PASSWORD=p4_pass
-      - REMOTE_SQL=https://raw.githubusercontent.com/N3m3515/docker-p4d/main/docker-init.sql
-    volumes:
-      - /linux_p4d/mariadb:/config
-    restart: unless-stopped
-
-
+```sh
+curl -fsSL https://raw.githubusercontent.com/N3m3515/docker-p4d/main/docker-compose.yml -o docker-compose.yml
+# edit passwords, SMTP settings and the serial device
+docker compose up -d
+docker compose logs -f p4d
 ```
 
-### Docker External MySQL Server
+See [docker-compose.yml](docker-compose.yml). The web interface is available at `http://<host>:1111`.
 
-Example external MySQL server deployment via docker-compose.
+### External MySQL/MariaDB server
 
-Save and edit the the below configuration as docker-compose.yml and run `docker-compose  up -d` from the same directory.
+Use only the `p4d` service from the compose file, remove `depends_on` and point `DB_HOST` to your
+database server. The database and user must exist:
 
-```yaml
-services:
-  p4d:
-    image: n3m3515/docker-p4d:latest
-    container_name: linux_p4d
-    privileged: true
-    environment:
-      - DB_HOST=database_hostname_or_ip
-      - DB_PORT=3306
-      - DB_USER=p4
-      - DB_PASS=p4
-      - DB_NAME=p4
-      - AG_HISTORY=0
-      - AG_INTERVAL=15
-      - SMTP_MAIL_FROM=user@web.de
-      - SMTP_SERVER=smtp.web.de
-      - SMTP_Port=587
-      - SMTP_TLS=on
-      - SMTP_AUTH=on
-      - SMTP_USERNAME=user
-      - SMTP_PASSWORD=password
-      - TZ=Europe/Berlin
-    ports:
-      - 1111:1111
-      - 1883:1883
-    devices:
-      - /dev/ttyUSB0:/dev/ttyUSB0
-    volumes:
-      - /linux_p4d/scripts:/etc/p4d/scripts.d/user/
-      - /linux_p4d/userimages:/var/lib/p4d/img/user/
-    restart: unless-stopped
+```sql
+CREATE DATABASE p4 CHARACTER SET utf8mb4;
+CREATE USER 'p4'@'%' IDENTIFIED BY 'p4';
+GRANT ALL PRIVILEGES ON p4.* TO 'p4'@'%';
 ```
 
-To add Automatic Update functionality to your Docker Container you can add this to your compose file:
-
-```yaml
-watchtower:
-    image: containrrr/watchtower
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-    command: --interval 86400
-```
-You can add Node-Red to your Docker Stack if you add this to your compose file:
-```yaml
-  node-red:
-    image: easypi/node-red
-    container_name: linux_p4d_node-red
-    environment:
-      - TZ=Europe/Berlin
-    ports:
-      - 1880:1880
-    volumes:
-      - /node-red/data:/data
-    privileged: true
-    restart: unless-stopped
-```
 ## Configuration
 
-### Supported Docker Environment Variables
+### Environment variables
 
-A subset of available linux-p4d configuration settings in daemon.conf and msmtprc can be configured via Docker Environment variables.
+| ENV                | Default                 | Description                                                         |
+|--------------------|-------------------------|---------------------------------------------------------------------|
+| `TZ`               | `UTC`                   | Time zone, e.g. `Europe/Berlin`                                     |
+| `DB_HOST`          | `localhost`             | MySQL/MariaDB host                                                  |
+| `DB_PORT`          | `3306`                  | MySQL/MariaDB port                                                  |
+| `DB_NAME`          | `p4`                    | Database name                                                       |
+| `DB_USER`          | `p4`                    | Database user                                                       |
+| `DB_PASS`          | `p4`                    | Database password                                                   |
+| `SMTP_SERVER`      | `smtp.server.com`       | SMTP server hostname or IP                                          |
+| `SMTP_PORT`        | `25`                    | SMTP port                                                           |
+| `SMTP_MAIL_FROM`   | `user@domain.com`       | Sender address                                                      |
+| `SMTP_TLS`         | `off`                   | `on` / `off`                                                        |
+| `SMTP_AUTH`        | `off`                   | `on` / `off`                                                        |
+| `SMTP_USERNAME`    | `username`              | SMTP user                                                           |
+| `SMTP_PASSWORD`    | `password`              | SMTP password                                                       |
+| `ENABLE_MOS`       | `true`                  | Start the internal mosquitto broker (port 1883)                     |
+| `ENABLE_W1`        | `false`                 | Start `w1mqtt` for 1-Wire sensors                                   |
+| `W1MQTT`           | `tcp://127.0.0.1:1883`  | MQTT broker URL used by `w1mqtt`                                    |
+| `P4D_LOGLEVEL`     | `1`                     | p4d log level (`-l`)                                                |
 
+All other settings (MQTT URL, aggregation, mail receivers, Home Assistant, …) are stored in the
+database and are changed in the web interface under *Setup*.
 
+### MQTT
 
-| ENV                          | Default                 | Container | Description                                                                                     |
-|------------------------------|-------------------------|:------------------:|-------------------------------------------------------------------------------------------------|
-| **TZ** 📂                       | "UTC"                   |        ✅        | Time Zone (e.g "Europe/London")                                                                 |
-| **DB_HOST** 📂    | "localhost"             |        ✅        | MySQL database host                                                                             |
-| **DB_USER** 📂    | "p4"               |        ✅        | MySQL database user                                                                             |
-| **DB_PASS** 📂    | "p4"          |        ✅        | MySQL database password                                                                         |
-| **DB_NAME** 📂    | "p4"               |        ✅        | MySQL database name                                                                             |
-| **DB_PORT** 📂    | 3306                    |        ✅        | MySQL database port                                                                             |
-| **AG_HISTORY** 📂    | 0                    |        ✅        | The history for aggregation in days                                                                             |
-| **AG_INTERVAL** 📂    | 15                    |        ✅        | The aggregation interval in minutes                                                                             |
-| **SMTP_PORT** 📂    | 25                    |        ✅        | SMTP Connection port                                                                             |
-| **SMTP_MAIL_FROM** 📂    | user@domain.com                    |        ✅        | SMTP Sender Adress                                                                        |
-| **SMTP_TLS** 📂    | off                    |        ✅        | SMTP TLS Option can be on or off                                                                            |
-| **SMTP_SERVER** 📂    | smtp.server.com                    |        ✅        | SMTP Server Hostname or IP                                                                   |
-| **SMTP_AUTH** 📂    | off                    |        ✅        | SMTP Auth Method can be on or off                                                                          |
-| **SMTP_USERNAME** 📂    | username                    |        ✅        | SMTP Username                                                                             |
-| **SMTP_PASSWORD** 📂    | password                    |        ✅        | SMTP Password                                                                             |
-| **ENABLE_MOS** 📂    |       true         |        ✅        | Set this to false if you use an external MQTT Broker and want to disable the internal mosquitto Server        |
-| **ENABLE_W1** 📂    |       true         |        ✅        | Set this to false if you want to disable the internal 1Wire Sensor MQTT Client        |
-| **W1MQTT** 📂    |       tcp://localhost:1883         |        ✅        | URL to MQTT Broker for 1Wire Sensors (eg. tcp://localhost:1883)                                   |
+The internal mosquitto listens on port 1883 **without authentication**
+(see [rootfs/etc/mosquitto/conf.d/docker-p4d.conf](rootfs/etc/mosquitto/conf.d/docker-p4d.conf)).
+To use your own broker set `ENABLE_MOS=false` and change the MQTT URL in the web interface.
+To secure the internal broker mount your own config over `/etc/mosquitto/conf.d/docker-p4d.conf`.
 
-# Build Process
-Setting up the Build Enviroment:
-Install Dependencies:
+### 1-Wire sensors
+
+`w1mqtt` reads `/sys/bus/w1/devices` of the host. Set `ENABLE_W1=true` and run the container with
+`privileged: true` (or bind-mount `/sys/bus/w1` read-only).
+
+### Volumes
+
+| Path in container               | Purpose                         |
+|---------------------------------|---------------------------------|
+| `/etc/p4d/scripts.d/user/`      | your own sensor/switch scripts  |
+| `/var/lib/p4d/img/user/`        | your own images for the web UI  |
+
+### Logs
+
+p4d logs to stdout: `docker compose logs -f p4d`.
+
+## Upgrading from the old image (p4d 0.9.x)
+
+p4d updates the database schema automatically on start. Nevertheless:
+
+1. **Back up the database first**, e.g.
+   `docker exec p4d_db mariadb-dump -u p4_user -pp4_pass p4_db | gzip > p4d-backup-$(date +%F).sql.gz`
+2. Remove `AG_HISTORY` / `AG_INTERVAL` from your compose file – p4d ≥ 0.10 no longer accepts them in
+   `daemon.conf`. Set *aggregateHistory* / *aggregateInterval* in the web interface instead.
+3. `privileged: true` is no longer needed for the serial adapter (only for 1-Wire/GPIO).
+4. `docker compose pull && docker compose up -d`, then check `docker compose logs -f p4d`.
+
+Rollback: switch back to the old image tag and restore the backup.
+
+## Building locally
+
+```sh
+docker build -t docker-p4d .
+# another p4d release:
+docker build --build-arg P4D_VERSION=0.11.10 -t docker-p4d:0.11.10 .
+# multi-arch:
+docker buildx build --platform linux/amd64,linux/arm64,linux/arm/v7 -t docker-p4d .
 ```
-apt-get update
-apt-get upgrade
-apt-get install 
-git build-essential pkg-config libssl-dev libjansson-dev libxml2-dev libcurl4-openssl-dev libssl-dev libmariadbclient-dev libmariadb-dev-compat uuid-dev cmake python3-dev wiringpi
-```
-Building libwebsockets:
-```
-cd /usr/src/
-rm -r libwebsockets/
-git clone https://libwebsockets.org/repo/libwebsockets libwebsockets
-cd libwebsockets
-mkdir build
-cd build
-cmake ..
-make -s
-make -s install
-```
-Installing Docker:
-```
-curl -fsSL https://get.docker.com -o get-docker.sh
-sudo sh get-docker.sh
-```
-Setting up the Docker build enviroment:
-```
-cd /usr/src/
-rm -r docker-p4d
-git clone https://github.com/N3m3515/docker-p4d/ docker-p4d
-```
-Building p4d:
-```
-cd /usr/src/
-rm -r linux-p4d/
-git clone https://github.com/horchi/linux-p4d/
-cd linux-p4d/
-make clean all
-make install DESTDIR=/usr/src/docker-p4d/docker-linux-p4d/root/ PREFIX=/usr
-```
-Build Base image in docker-linux-p4d-base Directory:
-```
-cd /usr/src/docker-p4d/docker-linux-p4d-base/
-sudo docker build -t "linux_p4d-base" .
-```
-After that Build Final Image in docker-linux-p4d Directory:
-```
-cd /usr/src/docker-p4d/docker-linux-p4d/
-sudo docker build -t "linux_p4d" .
-```
+
+## Releasing (maintainer)
+
+1. Set `ARG P4D_VERSION` in the Dockerfile to the new upstream tag
+   ([tags](https://github.com/horchi/linux-p4d/tags)), open a pull request – the workflow builds all
+   platforms without pushing.
+2. Merge to `main` – the workflow pushes `latest` and `<P4D_VERSION>` to Docker Hub.
+
+Required repository secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (Docker Hub access token).

@@ -1,27 +1,30 @@
+# docker-p4d – full stack with MariaDB
+# WARNING: replace the example passwords before use.
+
 services:
   p4d:
     image: n3m3515/docker-p4d:latest
-    container_name: linux_p4d
-    privileged: true
+    container_name: docker-p4d
     environment:
+      - TZ=Europe/Berlin
       - DB_HOST=p4d_db
       - DB_PORT=3306
+      - DB_NAME=p4_db
       - DB_USER=p4_user
       - DB_PASS=p4_pass
-      - DB_NAME=p4_db
-      - AG_HISTORY=0
-      - AG_INTERVAL=15
-      - SMTP_MAIL_FROM=user@web.de
       - SMTP_SERVER=smtp.web.de
-      - SMTP_Port=587
+      - SMTP_PORT=587
+      - SMTP_MAIL_FROM=user@web.de
       - SMTP_TLS=on
       - SMTP_AUTH=on
       - SMTP_USERNAME=user
       - SMTP_PASSWORD=password
-      - TZ=Europe/Berlin
+      # - ENABLE_MOS=true          # internal MQTT broker
+      # - ENABLE_W1=false          # 1-Wire sensors (needs /sys/bus/w1, see README)
+      # - W1MQTT=tcp://127.0.0.1:1883
     ports:
-      - 1111:1111
-      - 1883:1883
+      - 1111:1111   # web interface
+      - 1883:1883   # MQTT (internal mosquitto)
     devices:
       - /dev/ttyUSB0:/dev/ttyUSB0
     volumes:
@@ -30,14 +33,15 @@ services:
     restart: unless-stopped
     depends_on:
       - p4d_db
+
   p4d_db:
-    image: lscr.io/linuxserver/mariadb
+    image: lscr.io/linuxserver/mariadb:latest
     container_name: p4d_db
     environment:
       - PUID=1000
       - PGID=1000
-      - MYSQL_ROOT_PASSWORD=p4_pass
       - TZ=Europe/Berlin
+      - MYSQL_ROOT_PASSWORD=root_pass
       - MYSQL_DATABASE=p4_db
       - MYSQL_USER=p4_user
       - MYSQL_PASSWORD=p4_pass
