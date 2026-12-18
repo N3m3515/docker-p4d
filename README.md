@@ -141,6 +141,10 @@ More details (e.g. web interface logins) with `P4D_LOGLEVEL=17`.
 - The image raises the web interface keep-alive timeout from 4 s to 30 s (build arg
   `WEB_PING_TIMEOUT_MS`). Upstream reconnects after 4 s without a message, but p4d sends none while
   it polls the S3200, so the page kept reloading and login inputs were cleared.
+- The setup menus *Wifi* and *System Services* are hidden: they control NetworkManager and systemd of
+  the host, which is not possible (and not wanted) from inside the container.
+- p4d always uses the time zone `CET` internally (`TZ` is overridden by p4d). The image therefore
+  includes `tzdata-legacy`, which provides the `CET` zone on Debian trixie.
 
 ## Upgrading from the old image (p4d 0.9.x)
 
