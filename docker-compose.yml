@@ -3,7 +3,7 @@
 
 services:
   p4d:
-    image: n3m3515/docker-p4d:latest
+    image: ghcr.io/n3m3515/docker-p4d:latest
     container_name: docker-p4d
     environment:
       - TZ=Europe/Berlin

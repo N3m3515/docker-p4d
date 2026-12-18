@@ -4,12 +4,15 @@ Docker image for **linux-p4d** – the daemon that reads data from the Fröling 
 via a USB-serial adapter and stores it in a MySQL/MariaDB database (web interface on port 1111, MQTT).
 
 - p4d written by *Jörg Wendel (linux at jwendel dot de)* – upstream: https://github.com/horchi/linux-p4d
-- Docker image: https://hub.docker.com/r/n3m3515/docker-p4d
+- Docker image: `ghcr.io/n3m3515/docker-p4d` ([packages](https://github.com/N3m3515/docker-p4d/pkgs/container/docker-p4d))
 - Platforms: `linux/amd64`, `linux/arm64`, `linux/arm/v7` (Raspberry Pi 64-bit and 32-bit)
 
 The image is built from the upstream sources by GitHub Actions. The p4d version is set by
 `ARG P4D_VERSION` in the [Dockerfile](Dockerfile) and is also used as image tag
-(e.g. `n3m3515/docker-p4d:0.11.10`).
+(e.g. `ghcr.io/n3m3515/docker-p4d:0.11.10`).
+
+> **Moved from Docker Hub:** the old image `n3m3515/docker-p4d` on Docker Hub (p4d 0.9.42) is no longer
+> updated. Change your compose file to `ghcr.io/n3m3515/docker-p4d:latest`.
 
 ## License
 This code is distributed under the terms and conditions of the GNU GENERAL PUBLIC LICENSE. See the file LICENSE for details.
@@ -136,7 +139,8 @@ p4d updates the database schema automatically on start. Nevertheless:
 2. Remove `AG_HISTORY` / `AG_INTERVAL` from your compose file – p4d ≥ 0.10 no longer accepts them in
    `daemon.conf`. Set *aggregateHistory* / *aggregateInterval* in the web interface instead.
 3. `privileged: true` is no longer needed for the serial adapter (only for 1-Wire/GPIO).
-4. `docker compose pull && docker compose up -d`, then check `docker compose logs -f p4d`.
+4. Change the image to `ghcr.io/n3m3515/docker-p4d:latest`.
+5. `docker compose pull && docker compose up -d`, then check `docker compose logs -f p4d`.
 
 Rollback: switch back to the old image tag and restore the backup.
 
@@ -155,6 +159,7 @@ docker buildx build --platform linux/amd64,linux/arm64,linux/arm/v7 -t docker-p4
 1. Set `ARG P4D_VERSION` in the Dockerfile to the new upstream tag
    ([tags](https://github.com/horchi/linux-p4d/tags)), open a pull request – the workflow builds all
    platforms without pushing.
-2. Merge to `main` – the workflow pushes `latest` and `<P4D_VERSION>` to Docker Hub.
+2. Merge to `main` – the workflow pushes `latest` and `<P4D_VERSION>` to `ghcr.io/n3m3515/docker-p4d`.
 
-Required repository secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (Docker Hub access token).
+No secrets needed, the workflow uses the built-in `GITHUB_TOKEN`. After the very first push set the
+package visibility to *Public* (GitHub → Packages → docker-p4d → Package settings).
