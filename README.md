@@ -129,6 +129,18 @@ To secure the internal broker mount your own config over `/etc/mosquitto/conf.d/
 ### Logs
 
 p4d logs to stdout: `docker compose logs -f p4d`.
+More details (e.g. web interface logins) with `P4D_LOGLEVEL=17`.
+
+### Web interface
+
+- The web port (default 1111) can be changed in the web interface (*Setup → webPort*). Adjust the
+  port mapping in your compose file accordingly.
+- Set `TZ` (e.g. `Europe/Berlin`), otherwise the container runs in UTC.
+- Since p4d 0.10 the web interface needs a login (default user `p4` / password `p4` on an empty
+  database).
+- The image raises the web interface keep-alive timeout from 4 s to 30 s (build arg
+  `WEB_PING_TIMEOUT_MS`). Upstream reconnects after 4 s without a message, but p4d sends none while
+  it polls the S3200, so the page kept reloading and login inputs were cleared.
 
 ## Upgrading from the old image (p4d 0.9.x)
 
@@ -141,6 +153,7 @@ p4d updates the database schema automatically on start. Nevertheless:
 3. `privileged: true` is no longer needed for the serial adapter (only for 1-Wire/GPIO).
 4. Change the image to `ghcr.io/n3m3515/docker-p4d:latest`.
 5. `docker compose pull && docker compose up -d`, then check `docker compose logs -f p4d`.
+6. Reload the web interface without cache (Ctrl+F5) and log in.
 
 Rollback: switch back to the old image tag and restore the backup.
 

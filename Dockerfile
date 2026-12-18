@@ -37,6 +37,17 @@ RUN make -j"$(nproc)" all \
  && make install DESTDIR=/out PREFIX=/usr \
  && rm -rf /out/DEBIAN /out/fwpn /out/etc/systemd
 
+# Web UI keep-alive: upstream reconnects the WebSocket if no message arrives
+# within 4 s. While p4d polls the S3200 over the serial line it sends no pings,
+# so the browser reconnects and redraws the page (login inputs get cleared).
+# Raise the timeout; fail the build if upstream changes the code.
+ARG WEB_PING_TIMEOUT_MS=30000
+RUN f=/out/var/lib/p4d/main.js \
+ && n="$(grep -c 'pingTimeoutMs = 4000;' "$f")" \
+ && [ "$n" -ge 1 ] || { echo "ERROR: 'pingTimeoutMs = 4000;' not found in $f – check the patch" >&2; exit 1; } \
+ && sed -i "s/pingTimeoutMs = 4000;/pingTimeoutMs = ${WEB_PING_TIMEOUT_MS};/g" "$f" \
+ && echo "patched $n occurrence(s) of pingTimeoutMs in $f"
+
 # ---------------------------------------------------------------------------
 # Runtime stage
 # ---------------------------------------------------------------------------
@@ -76,9 +87,9 @@ RUN chmod 755 /usr/local/bin/docker-entrypoint.sh \
 # Web interface and MQTT broker
 EXPOSE 1111 1883
 
-# Only check that the web interface answers – do not touch the serial line here,
-# p4d itself owns /dev/ttyUSB0.
+# Check that the p4d process is running. Independent of the web port (configurable
+# in the web UI) and without touching the serial line, which p4d itself owns.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-  CMD bash -c 'exec 3<>/dev/tcp/127.0.0.1/1111' || exit 1
+  CMD grep -qsx p4d /proc/[0-9]*/comm || exit 1
 
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/docker-entrypoint.sh"]
