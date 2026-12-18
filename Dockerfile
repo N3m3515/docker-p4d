@@ -48,6 +48,17 @@ RUN f=/out/var/lib/p4d/main.js \
  && sed -i "s/pingTimeoutMs = 4000;/pingTimeoutMs = ${WEB_PING_TIMEOUT_MS};/g" "$f" \
  && echo "patched $n occurrence(s) of pingTimeoutMs in $f"
 
+# Hide the setup menus 'Wifi' (nmcli/NetworkManager) and 'System Services'
+# (systemd via D-Bus). Both control the host and cannot work in a container.
+RUN f=/out/var/lib/p4d/main.js \
+ && for m in "addSetupMenuButton('Wifi', 'system', 'wifis');" \
+             "addSetupMenuButton('System Services', 'system', 'system-services');"; do \
+      grep -qF "$m" "$f" || { echo "ERROR: '$m' not found in $f – check the patch" >&2; exit 1; }; \
+      sed -i "s|^\( *\)$m|\1// hidden in docker-p4d: $m|" "$f"; \
+      grep -qF "// hidden in docker-p4d: $m" "$f" || { echo "ERROR: hiding '$m' failed" >&2; exit 1; }; \
+    done \
+ && echo "hid Wifi and System Services menus in $f"
+
 # ---------------------------------------------------------------------------
 # Runtime stage
 # ---------------------------------------------------------------------------
@@ -63,13 +74,14 @@ LABEL org.opencontainers.image.title="docker-p4d" \
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      tini ca-certificates tzdata locales coreutils \
+      tini ca-certificates tzdata tzdata-legacy locales coreutils \
       libjansson4 libcurl4t64 libmariadb3 libuuid1 libcap2 liblua5.3-0 \
       libsystemd0 zlib1g libssl3t64 libwebsockets19t64 \
       mosquitto mosquitto-clients \
       msmtp msmtp-mta bsd-mailx \
       mariadb-client python3 jq jo bc curl \
  && sed -i '/de_DE.UTF-8/s/^# //' /etc/locale.gen && locale-gen \
+ && test -e /usr/share/zoneinfo/CET \
  && rm -rf /var/lib/apt/lists/*
 
 ENV LANG=de_DE.UTF-8 \
